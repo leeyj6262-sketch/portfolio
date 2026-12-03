@@ -13,9 +13,13 @@
 
   // ── 탭 ──
   const tabs = [...root.querySelectorAll('.term-tab')], panes = [...root.querySelectorAll('.term-pane')];
+  const strip = root.querySelector('.term-tabs');
   function openTab(name) {
     tabs.forEach(t => { const on = t.dataset.tab === name; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
     panes.forEach(p => { p.hidden = p.dataset.pane !== name; });
+    // 폰에서 탭 줄이 가로로 넘칠 때, 고른 탭이 잘리지 않게 탭 줄만 옆으로 밀어 줌
+    const t = tabs.find(x => x.dataset.tab === name);
+    if (t && strip.scrollWidth > strip.clientWidth) strip.scrollTo({ left: strip.scrollLeft + t.getBoundingClientRect().left - strip.getBoundingClientRect().left - 16, behavior: 'smooth' });
   }
   tabs.forEach(t => t.addEventListener('click', () => openTab(t.dataset.tab)));
   document.querySelectorAll('[data-term]').forEach(a => a.addEventListener('click', () => openTab(a.dataset.term)));
@@ -29,7 +33,12 @@
     el('text', { x: x0 + cw * 2, y: 22, class: 'ax', 'text-anchor': 'middle' }, svg, 'NOI(순영업이익) 변화 →');
     el('text', { x: 18, y: y0 + ch * 2, class: 'ax', transform: `rotate(-90 18 ${y0 + ch * 2})`, 'text-anchor': 'middle' }, svg, 'Cap Rate 상승 →');
     nois.forEach((n, j) => el('text', { x: x0 + cw * (j + 0.5), y: y0 - 10, class: 'lb', 'text-anchor': 'middle' }, svg, n ? n + '%' : '기준'));
-    caps.forEach((c, i) => el('text', { x: x0 - 12, y: y0 + ch * (i + 0.5) + 4, class: 'lb', 'text-anchor': 'end' }, svg, c ? `+${c}bp (${(5 + c / 100).toFixed(1)}%)` : '기준 5.0%'));
+    // 행 이름은 두 줄(+50bp / 5.5%): 폰에서 글씨를 키워도 왼쪽 세로 제목과 안 겹치게
+    caps.forEach((c, i) => {
+      const t = el('text', { x: x0 - 12, y: y0 + ch * (i + 0.5) - 2, class: 'lb', 'text-anchor': 'end' }, svg);
+      el('tspan', { x: x0 - 12 }, t, c ? `+${c}bp` : '기준');
+      el('tspan', { x: x0 - 12, dy: '1.3em', class: 'sub' }, t, (5 + c / 100).toFixed(1) + '%');
+    });
     const mix = t => { const a = [22, 33, 61], b = [224, 72, 63]; return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')})`; };
     const cells = [];
     M.forEach((row, i) => row.forEach((v, j) => {
@@ -39,7 +48,7 @@
       const pick = () => select(i, j); g.addEventListener('click', pick); g.addEventListener('mouseenter', pick); g.addEventListener('focus', pick);
       cells.push([i, j, g]);
     }));
-    el('text', { x: x0, y: y0 + ch * 4 + 26, class: 'ft' }, svg, '자산가치 = NOI ÷ Cap Rate · 기준 NOI 1,080억 원, Cap Rate 5.0% → 21,600억 원');
+    el('text', { x: x0 + cw * 4, y: y0 + ch * 4 + 26, class: 'ft', 'text-anchor': 'end' }, svg, '자산가치 = NOI ÷ Cap Rate · 기준 NOI 1,080억 원, Cap Rate 5.0% → 21,600억 원');
     function select(i, j) {
       const v = M[i][j], val = 1080 * (1 + nois[j] / 100) / (0.05 + caps[i] / 10000);  // 표의 변화율과 같은 계산
       cells.forEach(([a, b, g]) => g.classList.toggle('sel', a === i && b === j));
@@ -56,21 +65,22 @@
     const R = { rate: [0.88, 0.94, 0.93, 0.82], m2: [-0.37, -1.79, -3.48, -6.85], hpi: [-0.22, -1.00, -2.07, -3.95], vol: [-29.56, -15.38, -14.15, -8.74] };
     const FEVD = [3.0, 9.8, 10.7, 11.0];
     // 두 칸: 왼쪽 주택가격·통화량, 오른쪽 거래량
-    const P = [{ x: 46, w: 238, min: -8, max: 0, lines: [['hpi', C.gold, '주택가격'], ['m2', C.cyan, '통화량(M2)']], title: '주택가격 · 통화량 반응 (%)' },
-               { x: 330, w: 210, min: -32, max: 0, lines: [['vol', C.red, '거래량']], title: '거래량 반응 (%)' }];
+    // 선 이름 위치: 끝점 기준 위(−)/아래(+) 거리. 주택가격은 선과 안 겹치게 금색·파란 선 사이(아래)에
+    const P = [{ x: 46, w: 238, min: -8, max: 0, lines: [['hpi', C.gold, '주택가격', 22], ['m2', C.cyan, '통화량(M2)', 20]], title: '주택가격 · 통화량 반응 (%)' },
+               { x: 330, w: 210, min: -32, max: 0, lines: [['vol', C.red, '거래량', -12]], title: '거래량 반응 (%)' }];
     const yT = 52, yB = 300, xs = (p, h) => p.x + p.w * h / 24;
     const marks = [];
     P.forEach(p => {
       el('text', { x: p.x, y: 26, class: 'pt' }, svg, p.title);
       const ys = v => yT + (yB - yT) * (p.max - v) / (p.max - p.min);
       for (let k = 0; k <= 4; k++) { const v = p.max - (p.max - p.min) * k / 4, y = ys(v); el('line', { x1: p.x, x2: p.x + p.w, y1: y, y2: y, class: 'gl' }, svg); el('text', { x: p.x - 6, y: y + 4, class: 'lb', 'text-anchor': 'end' }, svg, fmt(v)); }
-      [0, 6, 12, 18, 24].forEach(h => el('text', { x: xs(p, h), y: yB + 18, class: 'lb', 'text-anchor': 'middle' }, svg, h + (h === 24 ? '개월' : '')));
+      [0, 6, 12, 18, 24].forEach(h => el('text', { x: xs(p, h), y: yB + 18, class: 'lb', 'text-anchor': 'middle' }, svg, h + (h === 24 && p === P[0] ? '개월' : '')));
       const vl = el('line', { x1: 0, x2: 0, y1: yT - 6, y2: yB, class: 'vl' }, svg); marks.push([p, vl]);
-      p.lines.forEach(([k, col, name], li) => {
+      p.lines.forEach(([k, col, name, off]) => {
         const pts = [[xs(p, 0), ys(0)]].concat(H.map((h, i) => [xs(p, h), ys(R[k][i])]));
         el('polyline', { points: pts.map(q => q.join(',')).join(' '), fill: 'none', stroke: col, 'stroke-width': 2.4 }, svg);
         H.forEach((h, i) => el('circle', { cx: xs(p, h), cy: ys(R[k][i]), r: 4, fill: '#0b1020', stroke: col, 'stroke-width': 2, class: 'pt-' + i }, svg));
-        el('text', { x: p.x + p.w - 10, y: ys(R[k][3]) + (li ? 20 : -12), fill: col, 'font-size': 11, 'font-weight': 700, 'text-anchor': 'end' }, svg, name);
+        el('text', { x: p.x + p.w - 10, y: ys(R[k][3]) + off, class: 'nt', style: `fill:${col}`, 'text-anchor': 'end' }, svg, name);
       });
     });
     const btns = [...root.querySelectorAll('#t-shock-h button')];
@@ -95,7 +105,7 @@
     const xL = 54, xR = 506, yT = 30, yB = 300, n = D.length;
     const X = i => xL + (xR - xL) * i / (n - 1), YP = p => yB - (yB - yT) * (p - 2000) / 6000, YR = r => yB - (yB - yT) * r / 4;
     for (let p = 2000; p <= 8000; p += 2000) { el('line', { x1: xL, x2: xR, y1: YP(p), y2: YP(p), class: 'gl' }, svg); el('text', { x: xL - 6, y: YP(p) + 4, class: 'lb', 'text-anchor': 'end' }, svg, fmt(p)); }
-    [0, 1, 2, 3, 4].forEach(r => el('text', { x: xR + 6, y: YR(r) + 4, class: 'lb', fill: C.cyan }, svg, r + '%'));
+    [0, 1, 2, 3, 4].forEach(r => el('text', { x: xR + 6, y: YR(r) + 4, class: 'lb', style: `fill:${C.cyan}` }, svg, r + '%'));
     D.forEach((d, i) => { if (d.m === 1) el('text', { x: X(i), y: yB + 18, class: 'lb', 'text-anchor': 'middle' }, svg, d.y); });
     const pricePts = D.map((d, i) => [X(i), YP(d.p)]);
     el('defs', {}, svg).innerHTML = '<linearGradient id="esrg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a24b" stop-opacity=".35"/><stop offset="1" stop-color="#c9a24b" stop-opacity="0"/></linearGradient>';
@@ -107,26 +117,27 @@
     const NOTE = { '2021-06': ['고점 7,379원', -1], '2022-10': ['금리 급등기 3,565원', 1], '2024-08': ['공실 최악(23%)인데 5,140원 반등', -1], '2026-11': ['2,720원 (11.11)', 1] };
     D.forEach((d, i) => { const t = NOTE[d.ym]; if (!t) return; el('circle', { cx: X(i), cy: YP(d.p), r: 4.5, fill: C.gold, stroke: '#0b1020', 'stroke-width': 2 }, svg); el('text', { x: X(i) + (i > n - 8 ? -6 : i < 4 ? 6 : 0), y: YP(d.p) + (t[1] < 0 ? -12 : 22), class: 'nt', 'text-anchor': i > n - 8 ? 'end' : i < 4 ? 'start' : 'middle' }, svg, t[0]); });
     el('text', { x: xL, y: 18, class: 'pt' }, svg, '— 주가(원, 왼쪽)');
-    el('text', { x: xL + 110, y: 18, class: 'pt', fill: C.cyan }, svg, '--- 기준금리(%, 오른쪽)');
-    // 마우스·손가락으로 훑으면 그 달 값
-    const cross = el('line', { y1: yT, y2: yB, class: 'vl', opacity: 0 }, svg), dot = el('circle', { r: 5, fill: '#fff', opacity: 0 }, svg);
+    el('text', { x: xL + 130, y: 18, class: 'pt', style: `fill:${C.cyan}` }, svg, '--- 기준금리(%, 오른쪽)');
+    // 마우스·손가락으로 훑으면 그 달 값 (CSS .vl 의 opacity 가 속성보다 우선이라 style 로 숨김)
+    const cross = el('line', { y1: yT, y2: yB, class: 'vl', style: 'opacity:0' }, svg), dot = el('circle', { r: 5, fill: '#fff', style: 'opacity:0' }, svg);
+    const show = on => { cross.style.opacity = on ? '' : 0; dot.style.opacity = on ? '' : 0; };
     const tip = $('t-esr-tip');
     function at(evt) {
       const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse());
       const i = Math.max(0, Math.min(n - 1, Math.round((q.x - xL) / (xR - xL) * (n - 1)))), d = D[i];
-      cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i)); cross.setAttribute('opacity', 1);
-      dot.setAttribute('cx', X(i)); dot.setAttribute('cy', YP(d.p)); dot.setAttribute('opacity', 1);
+      cross.setAttribute('x1', X(i)); cross.setAttribute('x2', X(i));
+      dot.setAttribute('cx', X(i)); dot.setAttribute('cy', YP(d.p)); show(true);
       tip.textContent = `${d.y}.${String(d.m).padStart(2, '0')}  주가 ${fmt(d.p)}원 · 기준금리 ${d.r.toFixed(2)}% · 고점 대비 ${sgn((d.p / 7379 - 1) * 100)}%`;
     }
     svg.addEventListener('pointermove', at); svg.addEventListener('pointerdown', at);
-    svg.addEventListener('pointerleave', () => { cross.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.textContent = '그래프 위를 훑으면 그 달의 주가와 금리가 나옵니다'; });
+    svg.addEventListener('pointerleave', () => { show(false); tip.textContent = '그래프 위를 훑으면 그 달의 주가와 금리가 나옵니다'; });
     kpis($('t-esr-kpi'), [['−63%', '고점(2021.6) 대비 주가', 'dn'], ['134 → 139원', '1주당 배당(DPS), 거의 그대로', ''], ['10.2%', '배당수익률 (2026.11.11)', ''], ['2,720원', '최근 주가 (2026.11.11)', 'dn']]);
   })();
 
   // ═════ 04 위험-수익 지도 + VaR (보고서 표 12·13·15) ═════
   (function () {
     const svg = $('t-risk-svg');
-    const xL = 50, xR = 520, yT = 24, yB = 300;
+    const xL = 62, xR = 520, yT = 24, yB = 300;  // xL: 폰에서 커진 눈금 글씨가 세로 제목과 안 겹치게 여유
     const X = v => xL + (xR - xL) * v / 40, Y = r => yB - (yB - yT) * (r + 10) / 45;
     for (let r = -10; r <= 35; r += 5) { el('line', { x1: xL, x2: xR, y1: Y(r), y2: Y(r), class: r === 0 ? 'gl0' : 'gl' }, svg); el('text', { x: xL - 6, y: Y(r) + 4, class: 'lb', 'text-anchor': 'end' }, svg, r + '%'); }
     for (let v = 0; v <= 40; v += 10) el('text', { x: X(v), y: yB + 18, class: 'lb', 'text-anchor': 'middle' }, svg, v + '%');
@@ -134,7 +145,9 @@
     el('text', { x: 14, y: (yT + yB) / 2, class: 'ax', transform: `rotate(-90 14 ${(yT + yB) / 2})`, 'text-anchor': 'middle' }, svg, '연환산 수익률 →');
     // 자본시장선: 무위험수익률 2.953%에서 접점(KODEX200, 샤프 0.80)을 지나는 선
     el('line', { x1: X(0), y1: Y(2.953), x2: X(38), y2: Y(2.953 + 0.80 * 38), stroke: C.mut, 'stroke-dasharray': '5 4', 'stroke-width': 1.4 }, svg);
-    el('text', { x: X(9), y: Y(2.953 + 0.8 * 9) - 6, class: 'nt', fill: C.mut }, svg, '자본시장선(CML)');
+    // 선 이름은 선 기울기를 따라 눕혀서 왼쪽 아래에 (폰에서 '최종 채택' 이름과 안 겹치게)
+    const ang = Math.atan2(Y(2.953 + 0.8 * 38) - Y(2.953), X(38) - X(0)) * 180 / Math.PI, cx0 = X(2.5), cy0 = Y(2.953 + 0.8 * 2.5);
+    el('text', { x: cx0, y: cy0, dy: -6, transform: `rotate(${ang.toFixed(2)} ${cx0} ${cy0})`, class: 'nt', style: `fill:${C.mut}` }, svg, '자본시장선(CML)');
     const PTS = [['신한알파리츠', 17.07, -7.16, C.red, 'c'], ['KODEX200', 34.29, 30.38, C.blue, 'c'], ['KOSEF 국고채10년', 7.50, 0.02, C.cyan, 'c'], ['TIGER 미국리츠(H)', 20.04, 4.76, '#a98bff', 'c'],
                  ['최소분산(MVP)', 7.45, -2.06, C.mut, 'd'], ['최종 채택 (상한 40%)', 17.29, 13.11, C.gold, 's']];
     const tip = $('t-risk-tip');
@@ -143,8 +156,8 @@
       if (sh === 'd') m = el('rect', { x: x - 5, y: y - 5, width: 10, height: 10, transform: `rotate(45 ${x} ${y})`, fill: col }, svg);
       else if (sh === 's') m = el('path', { d: `M${x},${y - 9}L${x + 2.6},${y - 2.8}L${x + 9},${y - 2.8}L${x + 3.8},${y + 1.4}L${x + 5.8},${y + 8}L${x},${y + 4}L${x - 5.8},${y + 8}L${x - 3.8},${y + 1.4}L${x - 9},${y - 2.8}L${x - 2.6},${y - 2.8}Z`, fill: col }, svg);
       else m = el('circle', { cx: x, cy: y, r: 6.5, fill: col, stroke: '#0b1020', 'stroke-width': 2 }, svg);
-      const right = v > 28;
-      el('text', { x: x + (right ? -12 : 12), y: y + (sh === 'd' ? 16 : sh === 'c' && v < 10 ? -4 : 4), class: 'nt', 'text-anchor': right ? 'end' : 'start' }, svg, name);
+      const right = v > 28;  // KODEX200: 자본시장선 위에 있어서 이름을 점의 왼쪽 위로 올림
+      el('text', { x: x + (right ? 4 : 12), y: y + (right ? -12 : sh === 'd' ? 16 : sh === 'c' && v < 10 ? -4 : 4), class: 'nt', 'text-anchor': right ? 'end' : 'start' }, svg, name);
       const show = () => { tip.textContent = `${name} · 변동성 ${v.toFixed(2)}% · 수익률 ${sgn(r, 2)}%`; };
       m.style.cursor = 'pointer'; m.addEventListener('mouseenter', show); m.addEventListener('click', show);
     });
@@ -154,7 +167,7 @@
       const r = document.createElement('div'); r.className = 'vrow';
       r.innerHTML = `<span>${n}</span><i style="width:${v / 3 * 100}%"></i><b>−${v.toFixed(2)}%</b>`; box.append(r);
     });
-    kpis($('t-risk-kpi'), [['0.973', 'GARCH α+β (변동성 지속성)', ''], ['25거래일', '충격이 절반으로 줄어드는 기간', ''], ['40 · 40 · 20', 'KODEX200 · 국고채 · 미국리츠 (%)', ''], ['0.59', '최종 포트폴리오 샤프지수', '']]);
+    kpis($('t-risk-kpi'), [['0.973', 'GARCH α+β (변동성 지속성)', ''], ['25거래일', '충격이 절반으로 줄어드는 기간', ''], ['40·40·20', 'KODEX200 · 국고채 · 미국리츠 (%)', ''], ['0.59', '최종 포트폴리오 샤프지수', '']]);
   })();
 
   openTab('val');

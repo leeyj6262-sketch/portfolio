@@ -499,6 +499,7 @@
   .term-chart svg { width: 100%; height: auto; display: block; font-family: 'Pretendard', sans-serif; touch-action: pan-y; }
   .term-chart .lb { font-size: 11px; fill: #8b97b3; }
   .term-chart .ax { font-size: 11px; fill: #55617d; }
+  .term-chart .sub { font-size: 10px; fill: #6b7896; }
   .term-chart .pt { font-size: 12px; font-weight: 700; fill: #dfe6f3; }
   .term-chart .nt { font-size: 11px; font-weight: 700; fill: #dfe6f3; }
   .term-chart .ft { font-size: 10.5px; fill: #55617d; }
@@ -559,6 +560,39 @@
     .term-grid { grid-template-columns: 1fr; gap: 18px; }
     .term-side h3 { font-size: 20px; }
     .kpi b { font-size: 21px; }
+  }
+  /* 폰: 그래프(SVG)는 화면 폭에 맞춰 통째로 줄어들어 안 글씨가 5~6px가 됨 → 폰 폭에서만 글씨 단위를 키움(데스크톱은 그대로) */
+  @media (max-width: 560px) {
+    .term-pane { padding: 16px 4px 18px; }
+    .term-side, .term .cycle-panel { padding: 0 10px; }
+    .term-tip { margin: 10px 10px 0; }
+    .term-chart .lb, .term-chart .ax, .term-chart .nt { font-size: 12.5px; }
+    .term-chart .sub { font-size: 11.5px; }
+    .term-chart .pt { font-size: 13.5px; }
+    .term-chart .ft { font-size: 12px; }
+    .term-chart .cell .cv { font-size: 17px; }
+    .term .cycle-svg .qt { font-size: 15px; }
+    .term .cycle-svg .qs, .term .cycle-svg .lab { font-size: 12px; }
+    .term .cycle-svg .val { font-size: 12.5px; }
+    .term .cycle-svg .val.hl { font-size: 14px; }
+    .term .cycle-svg .reft { font-size: 11.5px; }
+    .term .cycle-nav .play { flex-basis: 100%; margin-left: 0; }
+    .ts-src a, .term .cycle-note a { white-space: nowrap; }
+  }
+  @media (max-width: 420px) {
+    .term-chart .lb, .term-chart .ax, .term-chart .nt { font-size: 15px; }
+    .term-chart .sub { font-size: 13.5px; }
+    .term-chart .pt { font-size: 16px; }
+    .term-chart .ft { font-size: 14px; }
+    .term-chart .cell .cv { font-size: 20px; }
+    .term .cycle-svg .qt { font-size: 16.5px; }
+    .term .cycle-svg .qs, .term .cycle-svg .lab { font-size: 13px; }
+    .term .cycle-svg .val { font-size: 14px; }
+    .term .cycle-svg .val.hl { font-size: 15.5px; }
+    .term .cycle-svg .reft { font-size: 12.5px; }
+    .term .cycle-svg text[font-size="9.5"] { font-size: 12px; }
+    .term .cycle-svg text[font-size="16"] { font-size: 19px; }
+    .term .cycle-svg text[font-size="8"] { font-size: 10px; }
   }
 </style>
 </head>
@@ -1448,7 +1482,7 @@
     const rateT = el('text', { x: 260, y: 268, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 800, fill: '#14213d' }, '');
     const rateD = el('text', { x: 260, y: 282, 'text-anchor': 'middle', 'font-size': 8, fill: '#6b7280' }, '');
     // 줄바꿈 라벨 처리
-    svg.querySelectorAll('text.lab').forEach(t => { if (t.textContent.includes('\n')) { const [a, b] = t.textContent.split('\n'); t.textContent = ''; const x = t.getAttribute('x'); el('tspan', { x, dy: 0 }, a, t); if (b) el('tspan', { x, dy: 11 }, b, t); } });
+    svg.querySelectorAll('text.lab').forEach(t => { if (t.textContent.includes('\n')) { const [a, b] = t.textContent.split('\n'); t.textContent = ''; const x = t.getAttribute('x'); el('tspan', { x, dy: 0 }, a, t); if (b) el('tspan', { x, dy: '1.1em' }, b, t); } });
 
     const STEPS = [
       { q: [2], rate: '0.50%', rd: '2020.5~2021.8', pd: '2020.5 ~ 2021', title: '돈이 가장 쌌다',
@@ -1505,6 +1539,6 @@
     document.querySelectorAll('.doc').forEach(d => d.classList.toggle('hide', cat !== 'all' && d.dataset.cat !== cat));
   }));
 </script>
-<script src="terminal.js?v=1"></script>
+<script src="terminal.js?v=2"></script>
 </body>
 </html>
